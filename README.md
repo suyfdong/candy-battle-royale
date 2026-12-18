@@ -5,6 +5,7 @@
 - 在线试玩（Cloudflare Workers）：<https://candy-battle-royale.bubudong964.workers.dev>
 - GitHub Pages 试玩：<https://suyfdong.github.io/candy-battle-royale/>
 - 详细方案文档：[docs/candy-battle-royale-plan.md](docs/candy-battle-royale-plan.md)
+- 2026-12-18 工作记录与待办：[docs/2026-12-18-worklog.md](docs/2026-12-18-worklog.md)
 
 > 当前网页原型未内置语音；两人对局请先用微信/电话保持通话。微信小游戏版计划接入 `wx.joinVoIPChat`。
 >
