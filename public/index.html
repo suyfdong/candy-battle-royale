@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c1028" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>糖果大逃杀</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='34' r='24' fill='%23ff5d5d'/%3E%3Ccircle cx='24' cy='24' r='6' fill='%23fff' opacity='.7'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>糖果大逃杀</span>
+        </div>
+        <div id="topRight" class="top-right"></div>
+      </header>
+      <main id="screen" class="screen" aria-live="polite"></main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script>
+      if (location.hostname.endsWith("github.io")) {
+        window.CBR_WS_URL = "wss://candy-battle-royale.bubudong964.workers.dev/ws";
+      }
+    </script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "candy-battle-royale",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Candy Battle Royale - two-player hidden-information WeChat mini-game prototype",
+  "scripts": {
+    "start": "node src/server/server.js",
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "dev:worker": "wrangler dev"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
