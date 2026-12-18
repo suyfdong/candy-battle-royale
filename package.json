@@ -8,7 +8,8 @@
     "start": "node src/server/server.js",
     "test": "node --test test/*.test.js",
     "deploy": "wrangler deploy",
-    "dev:worker": "wrangler dev"
+    "dev:worker": "wrangler dev",
+    "sync:core": "cp src/core/config.js public/core/config.js && cp src/core/game.js public/core/game.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

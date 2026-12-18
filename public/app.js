@@ -1,5 +1,6 @@
 import { COLORS, COLOR_NAMES, TIER_LABELS } from './core/config.js';
 import { playHeard, unlockAudio } from './audio.js';
+import { LocalSoloRoom } from './local-solo.js';
 
 const COLOR_MAP = Object.fromEntries(COLORS.map((c) => [c.id, c]));
 const SESSION_KEY = 'cbr_session_v1';
@@ -29,6 +30,9 @@ if (!joinRoomId) session = null;
 
 let ws = null;
 let pendingQueue = [];
+let connectTimer = null;
+let localMode = false;
+let localSolo = null;
 let state = null;
 let connection = 'connecting';
 let reconnectTimer = null;
@@ -57,42 +61,117 @@ function saveSession() {
 }
 
 function send(payload) {
+  if (localMode) return false;
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(payload));
     return true;
   }
-  if (connection === 'connecting') {
-    pendingQueue.push(payload);
-    return true;
+  pendingQueue.push(payload);
+  if (connection !== 'connecting' || !ws) connect();
+  showToast('正在连接联机服务…');
+  return true;
+}
+
+function startLocalSolo() {
+  if (localMode) return;
+  localMode = true;
+  actionLock = false;
+  pendingQueue = [];
+  if (connectTimer) {
+    clearTimeout(connectTimer);
+    connectTimer = null;
   }
-  showToast('连接中，请稍候…');
-  return false;
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  if (ws) {
+    const old = ws;
+    ws = null;
+    try {
+      old.close();
+    } catch {
+      // ignore
+    }
+  }
+  session = null;
+  joinRoomId = null;
+  state = null;
+  setupKey = null;
+  localOrder = null;
+  selectedIndex = null;
+  coverOpen = false;
+  connection = 'local';
+  if (location.search) history.replaceState(null, '', location.pathname);
+  localSolo = new LocalSoloRoom({
+    onState: (msg) => handleState(msg),
+    onSound: (heard) => playHeard(heard),
+    onError: (message) => showToast(message),
+  });
+  render();
 }
 
 function connect() {
+  if (localMode) return;
   connection = 'connecting';
   render();
 
+  if (connectTimer) clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    connectTimer = null;
+    if (localMode || connection !== 'connecting') return;
+    connection = 'offline';
+    actionLock = false;
+    pendingQueue = [];
+    const old = ws;
+    ws = null;
+    if (old) {
+      try {
+        old.close();
+      } catch {
+        // ignore
+      }
+    }
+    showToast('联机服务连接不上，可先点“单人练手”');
+    render();
+  }, 4000);
+
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const wsUrl = window.CBR_WS_URL || `${proto}://${location.host}/ws`;
-  ws = new WebSocket(wsUrl);
+  const socket = new WebSocket(wsUrl);
+  ws = socket;
+  let opened = false;
 
-  ws.addEventListener('open', () => {
+  socket.addEventListener('open', () => {
+    opened = true;
+    if (localMode || ws !== socket) {
+      try {
+        socket.close();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    if (connectTimer) {
+      clearTimeout(connectTimer);
+      connectTimer = null;
+    }
     connection = 'open';
     if (session && session.roomId === joinRoomId) {
-      ws.send(JSON.stringify({ type: 'join', roomId: session.roomId, token: session.token }));
+      socket.send(JSON.stringify({ type: 'join', roomId: session.roomId, token: session.token }));
     } else if (joinRoomId && !state) {
-      ws.send(JSON.stringify({ type: 'join', roomId: joinRoomId }));
+      socket.send(JSON.stringify({ type: 'join', roomId: joinRoomId }));
     }
     const queued = pendingQueue;
     pendingQueue = [];
     for (const payload of queued) {
-      ws.send(JSON.stringify(payload));
+      socket.send(JSON.stringify(payload));
     }
     render();
   });
 
-  ws.addEventListener('message', (event) => {
+  socket.addEventListener('message', (event) => {
+    if (localMode || ws !== socket) return;
     let msg;
     try {
       msg = JSON.parse(event.data);
@@ -102,18 +181,36 @@ function connect() {
     handleMessage(msg);
   });
 
-  ws.addEventListener('close', () => {
-    connection = 'closed';
+  socket.addEventListener('close', () => {
+    if (localMode || ws !== socket) return;
+    ws = null;
+    if (connectTimer) {
+      clearTimeout(connectTimer);
+      connectTimer = null;
+    }
+    if (connection === 'offline') {
+      render();
+      return;
+    }
+    if (!opened) {
+      connection = 'offline';
+      actionLock = false;
+      pendingQueue = [];
+      showToast('联机服务连接不上，可先点“单人练手”');
+      render();
+      return;
+    }
+    connection = 'connecting';
     actionLock = false;
     render();
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       connect();
-    }, 1200);
+    }, 1500);
   });
 
-  ws.addEventListener('error', () => {});
+  socket.addEventListener('error', () => {});
 }
 
 function handleMessage(msg) {
@@ -228,6 +325,14 @@ function oppLabel() {
 }
 
 function renderTop() {
+  if (localMode) {
+    topRightEl.innerHTML = '<span class="status-dot online"></span><span class="room-chip">单机</span>';
+    return;
+  }
+  if (connection === 'offline') {
+    topRightEl.innerHTML = '<span class="status-dot offline"></span><span>联机不可用</span>';
+    return;
+  }
   const bits = [];
   if (connection === 'open') {
     bits.push('<span class="status-dot online" title="已连接"></span>');
@@ -363,6 +468,7 @@ function renderLanding() {
       <div class="landing-actions">
         <button class="btn primary block" data-action="create-room">开一局 · 邀请好友</button>
         <button class="btn ghost block" data-action="create-solo">单人练手（人机）</button>
+        ${connection === 'offline' ? '<div class="offline-note">联机服务暂时连不上，可先单人练手；检查网络后再试联机。</div>' : ''}
         ${joining ? `<div class="waiting-line"><span class="pulse-dot"></span><span>${connection === 'open' ? '正在进房…' : '连接中…'}</span></div>` : ''}
       </div>
     </section>
@@ -679,11 +785,14 @@ screenEl.addEventListener('click', async (event) => {
     return;
   }
 
-  if (action === 'create-room' || action === 'create-solo') {
+  if (action === 'create-solo') {
+    startLocalSolo();
+    return;
+  }
+
+  if (action === 'create-room') {
     if (actionLock) return;
-    const payload = { type: 'create' };
-    if (action === 'create-solo') payload.solo = true;
-    if (send(payload)) actionLock = true;
+    if (send({ type: 'create' })) actionLock = true;
     return;
   }
 
@@ -707,6 +816,11 @@ screenEl.addEventListener('click', async (event) => {
 
   if (action === 'arrange-confirm') {
     if (actionLock || !localOrder) return;
+    if (localMode) {
+      selectedIndex = null;
+      localSolo.arrange([...localOrder]);
+      return;
+    }
     if (send({ type: 'arrange', order: [...localOrder] })) {
       actionLock = true;
       selectedIndex = null;
@@ -716,12 +830,21 @@ screenEl.addEventListener('click', async (event) => {
 
   if (action === 'attack') {
     if (actionLock) return;
+    if (localMode) {
+      localSolo.attack(el.dataset.color);
+      return;
+    }
     if (send({ type: 'attack', color: el.dataset.color })) actionLock = true;
     return;
   }
 
   if (action === 'defend-none') {
     if (actionLock) return;
+    if (localMode) {
+      coverOpen = false;
+      localSolo.defend({ type: 'none' });
+      return;
+    }
     if (send({ type: 'defend', trick: { type: 'none' } })) {
       actionLock = true;
       coverOpen = false;
@@ -731,6 +854,11 @@ screenEl.addEventListener('click', async (event) => {
 
   if (action === 'defend-trick') {
     if (actionLock) return;
+    if (localMode) {
+      coverOpen = false;
+      localSolo.defend({ type: el.dataset.trick });
+      return;
+    }
     if (send({ type: 'defend', trick: { type: el.dataset.trick } })) {
       actionLock = true;
       coverOpen = false;
@@ -746,6 +874,11 @@ screenEl.addEventListener('click', async (event) => {
 
   if (action === 'defend-cover') {
     if (actionLock) return;
+    if (localMode) {
+      coverOpen = false;
+      localSolo.defend({ type: 'cover', heard: el.dataset.heard });
+      return;
+    }
     if (send({ type: 'defend', trick: { type: 'cover', heard: el.dataset.heard } })) {
       actionLock = true;
       coverOpen = false;
@@ -755,6 +888,10 @@ screenEl.addEventListener('click', async (event) => {
 
   if (action === 'rematch') {
     if (actionLock) return;
+    if (localMode) {
+      localSolo.rematch();
+      return;
+    }
     if (send({ type: 'rematch' })) actionLock = true;
     return;
   }

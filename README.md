@@ -7,6 +7,8 @@
 - 详细方案文档：[docs/candy-battle-royale-plan.md](docs/candy-battle-royale-plan.md)
 
 > 当前网页原型未内置语音；两人对局请先用微信/电话保持通话。微信小游戏版计划接入 `wx.joinVoIPChat`。
+>
+> 手机/平板如果连不上联机服务，仍可直接点“单人练手（人机）”，单机模式完全在浏览器本地运行，不需要服务器。
 
 ## 玩法速览
 
@@ -34,6 +36,6 @@ npm test       # 规则引擎 + 房间/人机集成测试
 - `src/core/`：纯 JS 规则引擎与配置（Node 与 Worker 共用）
 - `src/server/`：Node 本地开发服务器（HTTP + ws）
 - `worker/`：Cloudflare Worker + Durable Object 在线房间
-- `public/`：移动端/平板端网页客户端
+- `public/`：移动端/平板端网页客户端（含离线人机模式 `local-solo.js`）
 - `test/`：规则与联机测试
 - `docs/`：设计文档

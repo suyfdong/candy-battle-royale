@@ -137,6 +137,10 @@ button {
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
 }
 
+.status-dot.offline {
+  background: #ff9f43;
+}
+
 .status-dot.online {
   background: var(--mint);
   box-shadow: 0 0 0 3px rgba(47, 211, 165, 0.18);
@@ -340,6 +344,18 @@ button {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+
+.offline-note {
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 700;
+  color: #925b00;
+  background: var(--lemon-soft);
+  border: 1.5px solid #e6b23a;
+  border-radius: 11px;
+  padding: 6px 9px;
+  text-align: left;
 }
 
 .rules-card {
