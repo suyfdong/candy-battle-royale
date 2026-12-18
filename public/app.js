@@ -28,6 +28,7 @@ if (session && joinRoomId !== session.roomId) session = null;
 if (!joinRoomId) session = null;
 
 let ws = null;
+let pendingQueue = [];
 let state = null;
 let connection = 'connecting';
 let reconnectTimer = null;
@@ -56,12 +57,16 @@ function saveSession() {
 }
 
 function send(payload) {
-  if (!ws || ws.readyState !== WebSocket.OPEN) {
-    showToast('连接中，请稍候…');
-    return false;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+    return true;
   }
-  ws.send(JSON.stringify(payload));
-  return true;
+  if (connection === 'connecting') {
+    pendingQueue.push(payload);
+    return true;
+  }
+  showToast('连接中，请稍候…');
+  return false;
 }
 
 function connect() {
@@ -75,9 +80,14 @@ function connect() {
   ws.addEventListener('open', () => {
     connection = 'open';
     if (session && session.roomId === joinRoomId) {
-      send({ type: 'join', roomId: session.roomId, token: session.token });
+      ws.send(JSON.stringify({ type: 'join', roomId: session.roomId, token: session.token }));
     } else if (joinRoomId && !state) {
-      send({ type: 'join', roomId: joinRoomId });
+      ws.send(JSON.stringify({ type: 'join', roomId: joinRoomId }));
+    }
+    const queued = pendingQueue;
+    pendingQueue = [];
+    for (const payload of queued) {
+      ws.send(JSON.stringify(payload));
     }
     render();
   });
